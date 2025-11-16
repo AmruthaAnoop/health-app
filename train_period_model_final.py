@@ -4,6 +4,11 @@ from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error
 import joblib
+import warnings
+
+# Suppress pandas warnings
+warnings.filterwarnings('ignore', category=FutureWarning)
+pd.set_option('future.no_silent_downcasting', True)
 
 # Load the PCOS dataset
 df = pd.read_excel('Newapp/assets/dataset/PCOS_data_without_infertility.xlsx', sheet_name='Full_new')
@@ -17,18 +22,21 @@ features = [' Age (yrs)', 'PCOS (Y/N)', 'BMI', 'Weight gain(Y/N)', 'hair growth(
 target = 'Cycle length(days)'
 
 # Prepare data
-X = df[features]
+X = df[features].copy()
 y = df[target]
 
 # Convert AMH to numeric (it has some string values)
-X['AMH(ng/mL)'] = pd.to_numeric(X['AMH(ng/mL)'], errors='coerce')
+X.loc[:, 'AMH(ng/mL)'] = pd.to_numeric(X['AMH(ng/mL)'], errors='coerce')
 
 # Handle missing values properly
 for col in X.columns:
     if X[col].dtype in ['float64', 'int64']:
-        X[col] = X[col].fillna(X[col].mean())
+        X.loc[:, col] = X[col].fillna(X[col].mean())
     else:
-        X[col] = X[col].fillna(0)
+        # Use mode for categorical, but handle potential issues
+        mode_val = X[col].mode()
+        fill_val = mode_val.iloc[0] if not mode_val.empty else 0
+        X.loc[:, col] = X[col].fillna(fill_val).infer_objects(copy=False)
 
 y = y.fillna(y.mean())
 
